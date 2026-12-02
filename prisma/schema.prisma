@@ -1,0 +1,541 @@
+// Steel Oxide — Personal 3D Asset Store
+// Prisma schema (PostgreSQL, Prisma 7 driver-adapter model)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+enum Role {
+  MEMBER
+  ADMIN
+  SUPERADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String?
+  role          Role      @default(MEMBER)
+  isActive      Boolean   @default(true)
+  emailVerified DateTime?
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions  Session[]
+  favorites Favorite[]
+  orders    Order[]
+  grants    DownloadGrant[]
+  downloads DownloadLog[]
+  auditLogs AuditLog[]
+  reviewedPayments Payment[] @relation("PaymentReviewer")
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  // SHA-256 of the opaque session token (token itself is never stored)
+  tokenHash String    @unique
+  userAgent String?
+  ipHash    String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Catalog
+// ---------------------------------------------------------------------------
+
+enum AssetStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PreviewStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  MANUAL
+}
+
+/// Which media the storefront uses as the asset's primary visual.
+/// AUTO  → derived: converted 3D model when READY, else first gallery image.
+/// MODEL → always the converted GLB (falls back to image if none exists).
+/// IMAGE → the AssetImage referenced by `primaryImageId`.
+enum PrimaryPreviewType {
+  AUTO
+  MODEL
+  IMAGE
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  links AssetCategory[]
+
+  @@index([sortOrder])
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  links AssetTag[]
+
+  @@index([slug])
+}
+
+model Asset {
+  id               String        @id @default(cuid())
+  name             String
+  slug             String        @unique
+  shortDescription String?
+  description      String?
+  // Price in minor units (IDR cents). 0 == free. Single source of truth.
+  price            Int           @default(0)
+  currency         String        @default("IDR")
+  status           AssetStatus   @default(DRAFT)
+  isFeatured       Boolean       @default(false)
+  ownerId          String?
+  previewStatus    PreviewStatus @default(PENDING)
+  // --- Primary preview control (admin → storefront media) -----------------
+  // Which media the card / hero / detail cover renders. AUTO keeps the
+  // derived behaviour; MODEL pins the converted GLB; IMAGE pins one gallery
+  // image. `primaryPreviewImageId` is a real FK (not a JSON blob) so a deleted
+  // image nulls it via onDelete: SetNull and the storefront falls back safely.
+  primaryPreviewType      PrimaryPreviewType @default(AUTO)
+  primaryPreviewImageId   String?            @unique
+  primaryPreviewImage     AssetImage?        @relation("AssetPrimaryPreview", fields: [primaryPreviewImageId], references: [id], onDelete: SetNull)
+  publishedAt      DateTime?
+  archivedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  files      AssetFile[]
+  images     AssetImage[]
+  categories AssetCategory[]
+  tags       AssetTag[]
+  favorites  Favorite[]
+  packages   AssetPackage[]
+  jobs       ProcessingJob[]
+  uploads    UploadSession[]
+  orderItems OrderItem[]
+  grants     DownloadGrant[]
+  downloads  DownloadLog[]
+
+  @@index([status, publishedAt])
+  @@index([status, isFeatured])
+  @@index([status, createdAt])
+  @@index([price])
+}
+
+enum FileRole {
+  ORIGINAL
+  EXTRACTED
+  PREVIEW
+  THUMBNAIL
+  MANUAL_PREVIEW
+}
+
+enum StorageProvider {
+  R2
+  LOCAL
+}
+
+model AssetFile {
+  id               String          @id @default(cuid())
+  assetId          String
+  role             FileRole
+  provider         StorageProvider @default(R2)
+  bucket           String
+  objectKey        String
+  originalFilename String
+  mimeType         String
+  extension        String
+  sizeBytes        BigInt
+  checksum         String?
+  version          Int             @default(1)
+  isDownloadable   Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+
+  asset         Asset              @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  packageItems  AssetPackageItem[]
+  downloadGrants DownloadGrant[]
+  downloads     DownloadLog[]
+  sourceJobs    ProcessingJob[]    @relation("ProcessingJobSource")
+
+  @@unique([bucket, objectKey])
+  @@index([assetId, role])
+}
+
+model AssetImage {
+  id        String   @id @default(cuid())
+  assetId   String
+  objectKey String
+  mimeType  String
+  width     Int?
+  height    Int?
+  sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  /// Inverse side of Asset.primaryPreviewImage — the gallery image the admin
+  /// pinned as the storefront's primary preview.
+  pinnedForAsset Asset? @relation("AssetPrimaryPreview")
+
+  @@index([assetId, sortOrder])
+}
+
+model AssetCategory {
+  assetId    String
+  categoryId String
+
+  asset    Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, categoryId])
+  @@index([categoryId])
+}
+
+model AssetTag {
+  assetId String
+  tagId   String
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, tagId])
+  @@index([tagId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  assetId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, assetId])
+  @@index([assetId])
+}
+
+// ---------------------------------------------------------------------------
+// Upload + processing
+// ---------------------------------------------------------------------------
+
+enum UploadStatus {
+  INITIATED
+  UPLOADING
+  UPLOADED
+  VERIFIED
+  FAILED
+  ABORTED
+}
+
+model UploadSession {
+  id               String       @id @default(cuid())
+  assetId          String?
+  adminId          String
+  originalFilename String
+  extension        String
+  mimeType         String
+  expectedSize     BigInt
+  storageKey       String
+  uploadId         String?
+  status           UploadStatus @default(INITIATED)
+  expiresAt        DateTime
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  asset Asset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([assetId])
+  @@index([status, expiresAt])
+}
+
+enum JobStatus {
+  QUEUED
+  INSPECTING
+  EXTRACTING
+  IDENTIFYING
+  CONVERTING
+  VALIDATING
+  PREVIEW_READY
+  FAILED
+  CANCELLED
+  NEEDS_MANUAL_ACTION
+  NEEDS_CHOICE
+}
+
+model ProcessingJob {
+  id           String    @id @default(cuid())
+  assetId      String
+  sourceFileId String
+  status       JobStatus @default(QUEUED)
+  stage        String?
+  progress     Int       @default(0)
+  workerId     String?
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(3)
+  errorCode    String?
+  errorMessage String?
+  options      Json?
+  // "ARCHIVE" when the source was a ZIP, "MODEL" for a direct model file.
+  sourceKind      String?
+  // Extension of the detected primary model (lowercase, no dot) after extraction.
+  detectedFormat  String?
+  // Path of the detected primary model inside the extracted archive (null for direct uploads).
+  detectedPath    String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  asset      Asset                @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  sourceFile AssetFile            @relation("ProcessingJobSource", fields: [sourceFileId], references: [id], onDelete: Cascade)
+  artifacts  ProcessingArtifact[]
+
+  @@index([status, createdAt])
+  @@index([assetId, createdAt])
+}
+
+model ProcessingArtifact {
+  id        String   @id @default(cuid())
+  jobId     String
+  kind      String
+  objectKey String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  job ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+// ---------------------------------------------------------------------------
+// Commerce-ready (no payment gateway integration yet)
+// ---------------------------------------------------------------------------
+
+model AssetPackage {
+  id        String   @id @default(cuid())
+  assetId   String
+  name      String
+  createdAt DateTime @default(now())
+
+  asset      Asset              @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  items      AssetPackageItem[]
+  orderItems OrderItem[]
+
+  @@index([assetId])
+}
+
+model AssetPackageItem {
+  id        String @id @default(cuid())
+  packageId String
+  fileId    String
+
+  package AssetPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  file    AssetFile    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, fileId])
+  @@index([fileId])
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  userId    String
+  reference String      @unique
+  status    OrderStatus @default(PENDING)
+  currency  String      @default("IDR")
+  subtotal  Int
+  total     Int
+  /// Client-supplied key so a double-submitted checkout reuses one order.
+  idempotencyKey String?
+  expiresAt DateTime?
+  paidAt    DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items    OrderItem[]
+  payments Payment[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  assetId   String
+  packageId String?
+  unitPrice Int
+  quantity  Int     @default(1)
+
+  order   Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  asset   Asset         @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  package AssetPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([assetId])
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  provider    String
+  providerRef String?
+  status      PaymentStatus @default(PENDING)
+  amount      Int
+  currency    String        @default("IDR")
+  /// "GATEWAY" (automated webhook flow) or "MANUAL" (admin-reviewed transfer).
+  method      String        @default("GATEWAY")
+  /// URL/path of an uploaded proof of payment (manual method only).
+  proofUrl    String?
+  /// Admin who approved/rejected a manual payment, and when.
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  /// Optional admin note recorded with the review decision.
+  reviewNote  String?
+  rawResponse Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  reviewer User?   @relation("PaymentReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  order    Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  events   PaymentEvent[]
+
+  @@index([orderId])
+  @@index([provider, providerRef])
+  @@index([reviewedBy])
+}
+
+model PaymentEvent {
+  id          String    @id @default(cuid())
+  paymentId   String
+  provider    String
+  eventId     String
+  eventType   String
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, eventId])
+  @@index([paymentId])
+}
+
+model DownloadGrant {
+  id        String    @id @default(cuid())
+  userId    String
+  assetId   String
+  fileId    String
+  orderId   String?
+  reason    String    @default("PURCHASE")
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  file  AssetFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fileId, reason])
+  @@index([userId, assetId])
+}
+
+model DownloadLog {
+  id        String   @id @default(cuid())
+  userId    String
+  assetId   String
+  fileId    String
+  result    String
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  file  AssetFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, createdAt])
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ipHash     String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}

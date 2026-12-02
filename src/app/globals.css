@@ -1,0 +1,712 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Steel Oxide — design tokens
+
+   Blue-pastel dark theme: a deep navy canvas with soft blue/pastel accents.
+   Colour is reserved for state (success / info / warning / error / neutral)
+   plus the primary interactive hue; everything else flows from these tokens.
+   Change a value here and every component follows — no hardcoded hex in src.
+   Badges are NEON: translucent tint + hairline border + soft outer glow
+   (see .badge-* below). The main canvas is a fixed vertical gradient
+   (--grad-main on the .main-bg layer) that stays put while scrolling.
+--------------------------------------------------------------------------- */
+
+:root {
+  /* --- Core palette (user-specified) ------------------------------------ */
+  --primary: #7579e7;        /* primary buttons, links, highlights */
+  --secondary: #9ab3f5;      /* secondary elements, hover */
+  --accent: #a3d8f4;         /* visual accents, indicators, decoration */
+  --accent-light: #b9fffc;   /* light highlight rings, special elements */
+
+  --background: #080f20;         /* main dark-blue background (gradient floor) */
+  --background-deep: #080f20;
+
+  /* Main content canvas — fixed vertical dark-blue gradient, lighter at the
+     top and progressively darker toward the bottom, ending at --background.
+     Applied through the fixed .main-bg layer (below) so it never moves while
+     the page scrolls. The hero keeps its own .steel-surface wash; navbar and
+     footer are unchanged. */
+  --grad-main: linear-gradient(
+    180deg,
+    #182747 0%,
+    #0d1626 28%,
+    #060c18 65%,
+    #02040a 100%
+  );
+  --surface: #101b33;            /* cards, panels */
+  --surface-elevated: #172746;   /* raised surfaces, dropdowns */
+  --surface-hover: #1d2b47;
+  --band: #101b33;
+
+  --text-primary: #f1f5f9;       /* foreground */
+  --text-secondary: #c3cbdd;
+  --text-muted: #94a3b8;         /* muted */
+
+  --border: #263653;             /* hairlines */
+  --border-strong: #33456a;
+  /* Interactive accent = primary; its hover/“solid” variants stay in-family. */
+  --accent-solid: var(--primary);
+  --accent-hover: var(--secondary);
+  --accent-dim: rgba(117, 121, 231, 0.12);
+  --on-accent: #ffffff;
+
+  /* Soft blue gradient washes (subtle, never neon, never on whole cards). */
+  --grad-bg: linear-gradient(135deg, #080f20 0%, #101b33 55%, #172746 100%);
+  --grad-primary: linear-gradient(135deg, #7579e7, #9ab3f5);
+  --grad-accent: linear-gradient(135deg, #9ab3f5, #a3d8f4);
+
+  /* Status palette — NEON badges: translucent tint background + matching
+     hairline border + soft outer glow, text in the same hue lightened for
+     contrast on the dark canvas. One token triple per state so badge,
+     glow and text never drift apart. */
+  --status-success: #5fd39a; /* neon green  — Published / Active / Paid / Completed */
+  --status-info: #9ab3f5;    /* neon blue   — Ready / Available (on-palette) */
+  --status-warning: #f0c26b; /* neon amber  — Pending / Processing / Draft */
+  --status-error: #f0817f;   /* neon red    — Failed / Rejected / Inactive */
+  --status-neutral: #94a3b8; /* neon gray   — Archived / Disabled / CANCELLED */
+  --on-status: #080f20;      /* text on solid (overlay) badge variants */
+
+  /* Destructive / danger actions — solid red button + solid status banners.
+     Banners stay SOLID (white text needs a deep fill); they intentionally do
+     NOT reuse the neon --status-* hues, which are badge-only. */
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-banner: #b91c1c;
+  --warning-banner: #b45309;
+  --on-banner: #ffffff;
+
+  /* Soft state tints for text/icons on the dark canvas. Kept for non-badge
+     text/icon usage; badge text reuses these same hues via --status-*. */
+  --success: #5fd39a;
+  --warning: #f0c26b;
+  --error: #f0817f;
+
+  /* --- Editorial / taxonomy badge accents -------------------------------
+     Colour here means *category*, not *state*. Retuned toward the blue
+     pastel family; red is reserved for destructive + error. */
+  /* Taxonomy neon tones — category/format chips. Each drives tint + border +
+     text + glow of its badge via --badge-tone. Featured uses DARK ORANGE neon
+     (#ea580c family) with a lighter text hue so it stands out from the
+     primary-blue category chips. */
+  --tag-featured: #ea580c; /* dark orange   — editorial highlight */
+  --tag-featured-text: #fdba74; /* lighter orange tint for neon text */
+  --tag-favorite: #a3d8f4; /* accent neon    — saved by the member */
+  --tag-new: #b9fffc;      /* accent light   — fresh arrival */
+  --tag-category: #7579e7; /* primary neon   — category label */
+  --tag-format: #94a3b8;   /* muted steel    — file format chip */
+  --tag-free: #5fd39a;     /* success neon   — Free price tag */
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+}
+
+@theme inline {
+  /* Wide-screen breakpoints so big monitors use the horizontal space:
+     wxl = 1600px (desktop 1600–1919), 2xl = 1920px+ (large monitors).
+     Laptop 1366–1440px stays on the default max-w-7xl shell. */
+  --breakpoint-2xl: 120rem;
+
+  --color-background: var(--background);
+  --color-deep: var(--background-deep);
+  --color-surface: var(--surface);
+  --color-elevated: var(--surface-elevated);
+  --color-hover: var(--surface-hover);
+  --color-band: var(--band);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  /* Legacy "accent" utilities now resolve to the brand primary so existing
+     bg-accent / text-accent / border-accent classes pick up the new theme. */
+  --color-accent: var(--primary);
+  --color-accent-hover: var(--secondary);
+  --color-on-accent: var(--on-accent);
+  /* New semantic tokens */
+  --color-brand: var(--primary);
+  --color-brand-soft: var(--secondary);
+  --color-accent-soft: var(--accent);
+  --color-accent-light: var(--accent-light);
+  --color-foreground: var(--text-primary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-tag-featured: var(--tag-featured);
+  --color-tag-featured-text: var(--tag-featured-text);
+  --color-tag-favorite: var(--tag-favorite);
+  --color-tag-new: var(--tag-new);
+  --color-tag-category: var(--tag-category);
+  --color-tag-format: var(--tag-format);
+  --color-tag-free: var(--tag-free);
+
+  --radius-sm: var(--radius-sm);
+  --radius-DEFAULT: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --font-sans: var(--font-inter-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+}
+
+html {
+  color-scheme: dark;
+  background: var(--background-deep);
+}
+
+body {
+  /* Transparent so the fixed .main-bg layer below shows through as the main
+     canvas. body itself must NOT paint a solid background — that would cover
+     the z-index:-1 layer and make the gradient look solid. */
+  background: transparent;
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Fixed main-content backdrop — THE main canvas. Sits at z-index:-1 inside
+   body (body has no background of its own, so nothing paints over it), fixed
+   to the viewport so it never moves while scrolling, pointer-events none so
+   it never intercepts clicks, no-repeat + cover so it never tiles, seams or
+   overflows horizontally. Hero, navbar, footer and cards paint their own
+   backgrounds on top of this layer where needed. */
+.main-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse at 18% 12%,
+      rgba(117, 121, 231, 0.07),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 85% 35%,
+      rgba(58, 112, 190, 0.06),
+      transparent 52%
+    ),
+    var(--grad-main);
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+::selection {
+  background: var(--accent-dim);
+}
+
+/* Hero wash — a soft pastel light from the upper right plus a faint blueprint
+   grid. Kept subtle so product artwork stays the only saturated thing.
+   Deliberately NOT changed by the main-gradient work: hero keeps its own look. */
+.steel-surface {
+  background-color: var(--background-deep);
+  background-image:
+    radial-gradient(circle at 76% 18%, rgba(154, 179, 245, 0.10), transparent 55%),
+    radial-gradient(circle at 12% 0%, rgba(163, 216, 244, 0.06), transparent 45%);
+}
+
+/* Hero slideshow mask — slides stay fully visible on the RIGHT edge of the
+   hero and fade out toward the left/centre so the headline text keeps full
+   contrast. Applied to the slider wrapper; the wrapper itself is absolutely
+   positioned, so no layout shift. */
+.hero-slider-mask {
+  mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.9) 35%,
+    rgba(0, 0, 0, 0.55) 60%,
+    rgba(0, 0, 0, 0.12) 82%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.9) 35%,
+    rgba(0, 0, 0, 0.55) 60%,
+    rgba(0, 0, 0, 0.12) 82%,
+    transparent 100%
+  );
+}
+
+/* Subtle scale settle on the active hero slide (crossfade handles opacity).
+   Disabled under prefers-reduced-motion via the `media` block below. */
+.hero-slider-img {
+  transition-property: opacity, transform;
+  transition-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slider-img {
+    transition-property: opacity;
+    transform: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Scroll reveal — fade-up on first viewport entry. Applied by the <Reveal>
+   client component (reveal.jsx), which uses ONE shared IntersectionObserver
+   and unobserves each element after it becomes visible, so nothing keeps
+   running after the animation. Only transform + opacity are animated
+   (compositor-friendly, zero layout shift). Because .reveal is added by JS,
+   SSR/no-JS HTML stays fully visible — content can never be stuck hidden.
+   prefers-reduced-motion shows content immediately with no transition.
+--------------------------------------------------------------------------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 560ms ease-out,
+    transform 560ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+}
+.reveal.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+  will-change: auto;
+}
+/* Variant: slide in from the LEFT (used by the hero headline) instead of
+   from below. Same compositor-only properties, same reduced-motion rule. */
+.reveal.reveal-left {
+  transform: translateX(-32px);
+}
+.reveal.reveal-left.reveal-visible {
+  transform: translateX(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal.reveal-left {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+.sidebar-logo-mark {
+  display: none;
+}
+aside[data-collapsed] .sidebar-logo-word {
+  display: none;
+}
+/* Collapsed mode hides the logo entirely — only the toggle button stays
+   in the header row. */
+aside[data-collapsed] .sidebar-logo-mark {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Asset marquee (homepage showcase) — two rows translating in opposite
+   directions. The track is a flex row twice the content width; animating
+   translateX(-50%) loops seamlessly. Pure CSS, compositor-only, and the
+   outer .marquee is overflow-hidden so no horizontal scrollbar can appear.
+   The row itself carries a symmetric horizontal mask: fully visible in the
+   middle, fading to transparent at both edges, so cards melt into the page
+   background instead of being cut by overlay divs.
+   prefers-reduced-motion shows a static scrollable row.
+--------------------------------------------------------------------------- */
+.marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.55) 6%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 1) 86%,
+    rgba(0, 0, 0, 0.55) 94%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.55) 6%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 1) 86%,
+    rgba(0, 0, 0, 0.55) 94%,
+    transparent 100%
+  );
+}
+.marquee-track {
+  display: flex;
+  gap: 1rem;
+  width: max-content;
+  animation: marquee-x linear infinite;
+  will-change: transform;
+}
+/* No pause on hover — the rows keep moving regardless of the cursor. */
+.marquee-item {
+  scrollbar-width: none;
+}
+@keyframes marquee-x {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    overflow-x: auto;
+  }
+  .marquee-track {
+    animation: none;
+    will-change: auto;
+    flex-wrap: nowrap;
+  }
+}
+/* Collapsed-sidebar tooltip — shows the menu name next to the icon on
+   hover/focus. Positioned to the right of the icon row; the aside does not
+   clip it because the aside itself has no overflow:hidden (only the inner
+   scroll container does, and it is overflow-x-hidden — the tooltip is
+   rendered inside the link so it can extend past the 72px aside into the
+   content area, which is visible since ancestors above the scroller don't
+   clip X). */
+.nav-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  z-index: 40;
+  transform: translateY(-50%) translateX(-4px);
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms ease-out, transform 140ms ease-out, visibility 140ms;
+  pointer-events: none;
+}
+.group\/nav:hover .nav-tooltip,
+.group\/nav:focus-visible .nav-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-tooltip {
+    transition: none;
+  }
+}
+
+
+.hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(154, 179, 245, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(154, 179, 245, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 30%, black, transparent 72%);
+}
+
+.hairline {
+  border-color: var(--border);
+}
+
+.focus-ring {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--accent-light);
+}
+
+/* ---------------------------------------------------------------------------
+   Badge system — NEON: translucent tint + hairline colored border + soft
+   outer glow, text in the badge's own (lightened) hue for contrast on the
+   dark canvas. One token per tone drives background, border, text AND glow,
+   so a badge can never half-match its state. Used by ui/badge.jsx via the
+   .badge-* classes; keep in sync with STATUS_TONE there.
+--------------------------------------------------------------------------- */
+@layer components {
+  .badge-success,
+  .badge-info,
+  .badge-warning,
+  .badge-error,
+  .badge-neutral-solid {
+    color: var(--badge-tone);
+    background-color: color-mix(in srgb, var(--badge-tone) 12%, transparent);
+    border-color: color-mix(in srgb, var(--badge-tone) 38%, transparent);
+    box-shadow:
+      0 0 10px color-mix(in srgb, var(--badge-tone) 22%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--badge-tone) 10%, transparent);
+  }
+  .badge-success { --badge-tone: var(--status-success); }
+  .badge-info { --badge-tone: var(--status-info); }
+  .badge-warning { --badge-tone: var(--status-warning); }
+  .badge-error { --badge-tone: var(--status-error); }
+  .badge-neutral-solid { --badge-tone: var(--status-neutral); }
+  .badge-accent { --badge-tone: var(--primary); }
+  .badge-category { --badge-tone: var(--tag-category); }
+  .badge-format { --badge-tone: var(--tag-format); }
+
+  /* Neon is visible in the RESTING state; hover only raises the glow gently. */
+  .badge-success,
+  .badge-info,
+  .badge-warning,
+  .badge-error,
+  .badge-neutral-solid,
+  .badge-accent,
+  .badge-featured,
+  .badge-favorite,
+  .badge-new,
+  .badge-category,
+  .badge-format {
+    transition: box-shadow 160ms ease-out, border-color 160ms ease-out;
+  }
+  .badge-success:hover,
+  .badge-info:hover,
+  .badge-warning:hover,
+  .badge-error:hover,
+  .badge-neutral-solid:hover,
+  .badge-accent:hover,
+  .badge-featured:hover,
+  .badge-favorite:hover,
+  .badge-new:hover,
+  .badge-category:hover,
+  .badge-format:hover {
+    border-color: color-mix(in srgb, var(--badge-tone) 60%, transparent);
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--badge-tone) 34%, transparent),
+      inset 0 0 8px color-mix(in srgb, var(--badge-tone) 14%, transparent);
+  }
+
+  /* Taxonomy badges (featured / favorite / new / category / format) — same
+     neon treatment, tint + border + glow from their own tag hue. */
+  .badge-featured,
+  .badge-favorite,
+  .badge-new,
+  .badge-category,
+  .badge-format {
+    color: var(--badge-tone);
+    background-color: color-mix(in srgb, var(--badge-tone) 12%, transparent);
+    border-color: color-mix(in srgb, var(--badge-tone) 38%, transparent);
+    box-shadow:
+      0 0 10px color-mix(in srgb, var(--badge-tone) 22%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--badge-tone) 10%, transparent);
+  }
+  .badge-featured { --badge-tone: var(--tag-featured); color: var(--tag-featured-text); }
+  /* Featured is special: SOLID dark-orange fill (not a translucent tint) with
+     the neon kept alive at the edges — bright border + outer/inner glow —
+     and dark text for contrast on the solid fill. Must come AFTER the shared
+     taxonomy rule above so the solid fill wins over the 12% tint. */
+  .badge-featured {
+    color: #ffffff;
+    background-color: var(--tag-featured);
+    border-color: color-mix(in srgb, var(--tag-featured-text) 70%, transparent);
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--tag-featured) 55%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--tag-featured-text) 35%, transparent);
+  }
+  .badge-favorite { --badge-tone: var(--tag-favorite); }
+  .badge-new { --badge-tone: var(--tag-new); }
+  .badge-category { --badge-tone: var(--tag-category); }
+  .badge-format { --badge-tone: var(--tag-format); }
+
+  /* Accent badge — primary-neon variant used for page-level labels. */
+  .badge-accent {
+    color: var(--secondary);
+    background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+    box-shadow:
+      0 0 10px color-mix(in srgb, var(--primary) 24%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--primary) 10%, transparent);
+  }
+
+  /* On-media variants (sitting on artwork): fully TRANSPARENT neon — tint
+     background, neon border, visible outer + inner glow at rest, dark text
+     only as a faint shadow for readability over images. Never a solid fill. */
+  .badge-featured-solid,
+  .badge-new-solid {
+    color: var(--badge-tone-text, var(--badge-tone));
+    background-color: color-mix(in srgb, var(--badge-tone) 9%, transparent);
+    border-color: color-mix(in srgb, var(--badge-tone) 65%, transparent);
+    box-shadow:
+      0 0 6px color-mix(in srgb, var(--badge-tone) 30%, transparent),
+      0 0 14px color-mix(in srgb, var(--badge-tone) 16%, transparent),
+      inset 0 0 8px color-mix(in srgb, var(--badge-tone) 10%, transparent);
+    text-shadow: 0 1px 4px rgba(8, 15, 32, 0.8);
+  }
+  .badge-featured-solid {
+    --badge-tone: var(--tag-featured);
+    --badge-tone-text: var(--tag-featured-text);
+    /* Solid dark-orange backing (same as plain featured) so the badge reads
+       as a solid chip even over artwork; neon kept at the edges. */
+    color: #ffffff;
+    background-color: var(--tag-featured);
+    border-color: color-mix(in srgb, var(--tag-featured-text) 70%, transparent);
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--tag-featured) 55%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--tag-featured-text) 35%, transparent);
+    text-shadow: none;
+  }
+  .badge-new-solid { --badge-tone: var(--tag-new); }
+
+  /* Price tag — neon pill, same language as badges. Paid uses primary neon,
+     Free uses success neon. The Steam-style notch is kept via clip-path on
+     the element itself (see PriceTag); these classes only style color. */
+  .price-tag {
+    --badge-tone: var(--primary);
+    color: var(--secondary);
+    background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    box-shadow:
+      0 0 10px color-mix(in srgb, var(--primary) 26%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--primary) 10%, transparent);
+    transition: box-shadow 160ms ease-out, border-color 160ms ease-out;
+  }
+  .price-tag:hover {
+    border-color: color-mix(in srgb, var(--primary) 65%, transparent);
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--primary) 38%, transparent),
+      inset 0 0 8px color-mix(in srgb, var(--primary) 14%, transparent);
+  }
+  .price-tag-free {
+    --badge-tone: var(--tag-free);
+    color: var(--tag-free);
+    background-color: color-mix(in srgb, var(--tag-free) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tag-free) 42%, transparent);
+    box-shadow:
+      0 0 10px color-mix(in srgb, var(--tag-free) 22%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--tag-free) 10%, transparent);
+    transition: box-shadow 160ms ease-out, border-color 160ms ease-out;
+  }
+  .price-tag-free:hover {
+    border-color: color-mix(in srgb, var(--tag-free) 62%, transparent);
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--tag-free) 34%, transparent),
+      inset 0 0 8px color-mix(in srgb, var(--tag-free) 14%, transparent);
+  }
+
+  /* Solid status banners (inline notices / warning panels). White text + white
+     icon on a solid fill — no tint, no gradient, no transparency. One class per
+     severity, reused by account/admin/superadmin pages. */
+  .banner-error {
+    background-color: var(--danger-banner);
+    border-color: transparent;
+    color: var(--on-banner);
+  }
+  .banner-warning {
+    background-color: var(--warning-banner);
+    border-color: transparent;
+    color: var(--on-banner);
+  }
+  .banner-error svg,
+  .banner-warning svg {
+    color: var(--on-banner);
+  }
+}
+
+/* Searchbar focus: hairline white outline + a barely-there scale so the field
+   feels responsive without shifting layout (transform never affects flow).
+   220ms ease-out in, same on blur. Shared by the navbar search AND every
+   admin/superadmin search input so they animate identically. */
+.search-field {
+  transition:
+    transform 220ms ease-out,
+    box-shadow 220ms ease-out,
+    border-color 220ms ease-out,
+    background-color 220ms ease-out;
+  will-change: transform;
+}
+.search-field:hover {
+  border-color: var(--border-strong);
+}
+.search-field:focus,
+.search-field:focus-visible {
+  outline: none;
+  border-color: var(--secondary);
+  box-shadow: 0 0 0 1px var(--secondary);
+  transform: scale(1.015);
+}
+.search-field::-webkit-search-cancel-button {
+  appearance: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-field {
+    transition: none;
+  }
+  .search-field:focus,
+  .search-field:focus-visible {
+    transform: none;
+  }
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Horizontally scrollable strip that keeps scrolling but hides the scrollbar
+   visually (mobile filter bar). */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Edge fades for horizontal rails (creators / category strips). */
+.rail-fade {
+  mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 12px), transparent);
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Mobile menu drawer transitions (data-state driven, set by Radix Dialog). */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(154, 179, 245, 0.07), transparent);
+  animation: shimmer 1.6s infinite;
+}
